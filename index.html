@@ -703,7 +703,7 @@
   </section>
 
   <section class="flat-card card-brand">
-    <h2>Current Standing</h2>
+    <h2>Matches & Goals</h2>
     
     <div class="input-grid">
       <div class="input-group">
@@ -728,7 +728,7 @@
       </div>
     </div>
 
-    <div class="stats-row">
+    <div class="stats-row" style="margin-bottom: 24px;">
       <div class="stat-box">
         <span class="stat-label">Current Wins</span>
         <span class="stat-value text-win" id="out_wins">0</span>
@@ -736,6 +736,50 @@
       <div class="stat-box">
         <span class="stat-label">Current Losses</span>
         <span class="stat-value text-loss" id="out_losses">0</span>
+      </div>
+    </div>
+    
+    <div style="padding-top: 24px; border-top: var(--border-width) dashed var(--border-color);">
+      <h3 style="font-family: var(--font-heading); font-size: 20px; margin-bottom: 8px; color: var(--text-main);">Hero Win Rate Goal</h3>
+      <p class="subtitle" style="margin-bottom: 16px;">Calculate how many wins you need to boost your specific hero or overall win rate.</p>
+      
+      <div class="input-group" style="max-width: 300px;">
+        <label>Target Win Rate</label>
+        <div class="stepper-control">
+          <button class="btn-step minus" onclick="stepInput('in_target_wr', -0.1)">-</button>
+          <div class="input-suffix-wrapper">
+            <input type="number" id="in_target_wr" value="60.0" min="0" max="99.9" step="0.1">
+            <span class="input-suffix">%</span>
+          </div>
+          <button class="btn-step plus" onclick="stepInput('in_target_wr', 0.1)">+</button>
+        </div>
+      </div>
+
+      <div class="result-banner" id="res_hero_box">
+        <div class="result-number" id="res_hero_num">--</div>
+        <div class="result-text" id="res_hero_text">Enter a target win rate to see straight wins needed.</div>
+      </div>
+
+      <div style="margin-top: 24px; padding-top: 20px; border-top: 1px dashed var(--border-color);">
+        <h3 style="font-family: var(--font-heading); font-size: 16px; margin-bottom: 8px; color: var(--text-main);">Adjust for Reality</h3>
+        <p class="subtitle" style="margin-bottom: 16px;">What if you don't get a perfect win streak? Set a realistic win rate for your upcoming matches.</p>
+        
+        <div class="input-group" style="max-width: 300px;">
+          <label>Expected Future Win Rate</label>
+          <div class="stepper-control">
+            <button class="btn-step minus" onclick="stepInput('in_future_wr', -1)">-</button>
+            <div class="input-suffix-wrapper">
+              <input type="number" id="in_future_wr" value="70.0" min="0" max="100" step="0.1">
+              <span class="input-suffix">%</span>
+            </div>
+            <button class="btn-step plus" onclick="stepInput('in_future_wr', 1)">+</button>
+          </div>
+        </div>
+        
+        <div class="result-banner" id="res_hero_adv_box">
+          <div class="result-number" id="res_hero_adv_num">--</div>
+          <div class="result-text" id="res_hero_adv_text">Enter a future win rate to see a realistic estimate.</div>
+        </div>
       </div>
     </div>
   </section>
@@ -1252,6 +1296,44 @@
 
     if (outWins) outWins.textContent = fmt(baseWins);
     if (outLosses) outLosses.textContent = fmt(baseLosses);
+
+    let elTargetWR = document.getElementById('in_target_wr');
+    let elFutureWR = document.getElementById('in_future_wr');
+    
+    if (elTargetWR && elFutureWR) {
+      let targetVal = parseFloat(elTargetWR.value);
+      let futureVal = parseFloat(elFutureWR.value);
+      
+      if (!isNaN(targetVal) && !isNaN(futureVal)) {
+        let targetWr = targetVal / 100;
+        let futureWr = futureVal / 100;
+        
+        let sessionT = t + sessionWins + sessionLosses;
+        let actualWr = baseWins / sessionT;
+        
+        // 1. Straight Wins Logic
+        if (targetWr <= actualWr) {
+          setBanner('res_hero', 'done', '✓', 'Target win rate already achieved!');
+        } else if (targetWr >= 1) {
+          setBanner('res_hero', 'err', '!', '100% target is mathematically impossible with past losses.');
+        } else {
+          let straightWins = Math.ceil((targetWr * sessionT - baseWins) / (1 - targetWr));
+          setBanner('res_hero', 'ok', fmt(straightWins), `Straight wins needed without a single loss to reach <strong>${fmt(targetVal, 1)}%</strong>.`);
+        }
+
+        // 2. Future / Realistic WR Logic
+        if (targetWr <= actualWr) {
+          setBanner('res_hero_adv', 'done', '✓', 'Goal reached. Keep up the good work.');
+        } else if (futureWr <= targetWr) {
+          setBanner('res_hero_adv', 'err', '∞', `You must play at a win rate strictly higher than <strong>${fmt(targetVal, 1)}%</strong> to ever reach your target.`);
+        } else {
+          let gamesNeeded = Math.ceil((targetWr * sessionT - baseWins) / (futureWr - targetWr));
+          let estWins = Math.round(gamesNeeded * futureWr);
+          let estLosses = gamesNeeded - estWins;
+          setBanner('res_hero_adv', 'ok', fmt(gamesNeeded), `Total matches needed at a <strong>${fmt(futureVal, 1)}%</strong> win rate pace. (Approx <strong>${fmt(estWins)}</strong> W / <strong>${fmt(estLosses)}</strong> L).`);
+        }
+      }
+    }
   }
 
   // Initialization
